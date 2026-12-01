@@ -37,6 +37,7 @@ button:disabled { opacity: .5; cursor: default; }
 #rhythm-heading { flex-basis: 100%; margin: 0 0 .35rem; font-size: 1.25rem; }
 #rhythm-patterns { display: flex; flex-wrap: wrap; gap: .5rem; }
 #rhythm-patterns button[aria-pressed="true"], #play { background: #d8fa83; color: #1c2510; border-color: #d8fa83; }
+#stop { background: #ffc2bc; color: #451b18; border-color: #ffc2bc; }
 #status { margin: 0 0 0 auto; font-size: .875rem; color: #d0d5dd; }
 .timing {
   display: grid;
