@@ -3,6 +3,14 @@ const tracks = [
   { name: 'スネア', color: '#ffa98b', pattern: [4, 12] },
   { name: 'ハイハット', color: '#94ccff', pattern: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
 ];
+// Voices are ordered kick, snare, hi-hat. Each pattern is one bar.
+const rhythmPatterns = [
+  { name: '8ビート', steps: [[0, 6, 8, 10], [4, 12], [0, 2, 4, 6, 8, 10, 12, 14]] },
+  { name: '16ビート', steps: tracks.map(track => track.pattern) },
+  { name: 'ディスコ', steps: [[0, 4, 8, 12], [4, 12], [2, 6, 10, 14]] },
+  { name: 'ファンク', steps: [[0, 3, 7, 10, 14], [4, 11, 12], [0, 2, 5, 6, 8, 10, 13, 14, 15]] },
+  { name: 'ボサノバ', steps: [[0, 6, 8, 14], [0, 3, 6, 10, 13], [0, 2, 4, 6, 8, 10, 12, 14]] },
+];
 const columns = Array.from({ length: 16 }, () => []);
 const play = document.querySelector('#play');
 const stop = document.querySelector('#stop');
@@ -22,48 +30,50 @@ shuffle.addEventListener('input', () => {
   shuffleValue.textContent = `${shuffle.value}%`;
 });
 
-for (const track of tracks) {
-  track.steps = Array.from({ length: 16 }, (_, step) => track.pattern.includes(step));
-}
-for (let beat = 0; beat < 4; beat++) {
-  const group = document.createElement('div');
-  group.className = 'beat';
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', `${beat + 1}拍目`);
-  for (let step = beat * 4; step < beat * 4 + 4; step++) {
-    const count = document.createElement('span');
-    count.className = 'count';
-    count.textContent = String(step + 1).padStart(2, '0');
-    columns[step].push(count);
-    group.append(count);
-  }
+if (sequencer) {
   for (const track of tracks) {
-    const row = document.createElement('div');
-    row.className = 'track';
-    row.style.setProperty('--pad', track.color);
-    const label = document.createElement('span');
-    label.className = 'track-name';
-    label.textContent = track.name;
-    row.append(label);
-    for (let step = beat * 4; step < beat * 4 + 4; step++) {
-      const pad = document.createElement('button');
-      pad.type = 'button';
-      pad.className = 'step';
-      pad.setAttribute('aria-label', `${track.name} ステップ ${step + 1}`);
-      pad.setAttribute('aria-pressed', track.steps[step]);
-      pad.addEventListener('click', () => {
-        track.steps[step] = !track.steps[step];
-        pad.setAttribute('aria-pressed', track.steps[step]);
-      });
-      columns[step].push(pad);
-      row.append(pad);
-    }
-    group.append(row);
+    track.steps = Array.from({ length: 16 }, (_, step) => track.pattern.includes(step));
   }
-  sequencer.append(group);
+  for (let beat = 0; beat < 4; beat++) {
+    const group = document.createElement('div');
+    group.className = 'beat';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', `${beat + 1}拍目`);
+    for (let step = beat * 4; step < beat * 4 + 4; step++) {
+      const count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = String(step + 1).padStart(2, '0');
+      columns[step].push(count);
+      group.append(count);
+    }
+    for (const track of tracks) {
+      const row = document.createElement('div');
+      row.className = 'track';
+      row.style.setProperty('--pad', track.color);
+      const label = document.createElement('span');
+      label.className = 'track-name';
+      label.textContent = track.name;
+      row.append(label);
+      for (let step = beat * 4; step < beat * 4 + 4; step++) {
+        const pad = document.createElement('button');
+        pad.type = 'button';
+        pad.className = 'step';
+        pad.setAttribute('aria-label', `${track.name} ステップ ${step + 1}`);
+        pad.setAttribute('aria-pressed', track.steps[step]);
+        pad.addEventListener('click', () => {
+          track.steps[step] = !track.steps[step];
+          pad.setAttribute('aria-pressed', track.steps[step]);
+        });
+        columns[step].push(pad);
+        row.append(pad);
+      }
+      group.append(row);
+    }
+    sequencer.append(group);
+  }
 }
 
-let audio, noise, session, currentStep = -1;
+let audio, noise, session, sessionButton, currentStep = -1;
 
 drumVolume.addEventListener('input', () => {
   drumVolumeValue.textContent = `${drumVolume.value}%`;
@@ -125,16 +135,22 @@ function endPlayback(message = '停止中') {
     session = undefined;
   }
   highlight(-1);
-  play.disabled = false;
+  if (play) play.disabled = false;
+  sessionButton?.setAttribute('aria-pressed', 'false');
+  sessionButton = undefined;
   stop.disabled = true;
   status.textContent = message;
 }
 
-play.addEventListener('click', async () => {
-  if (session) return;
+
+async function startPlayback(pattern, button) {
+  if (session && button === sessionButton) return;
+  endPlayback();
   const run = { scheduled: [], step: 0 };
   session = run;
-  play.disabled = true;
+  sessionButton = button;
+  button?.setAttribute('aria-pressed', 'true');
+  if (play) play.disabled = !pattern;
   stop.disabled = false;
   try {
     if (!audio) audio = new AudioContext();
@@ -168,9 +184,10 @@ play.addEventListener('click', async () => {
         }
         if (run.next >= now) {
           tracks.forEach((track, voice) => {
-            if (track.steps[run.step]) hit(drumFilter, voice, run.next);
+            const active = pattern ? pattern.steps[voice].includes(run.step) : track.steps[run.step];
+            if (active) hit(drumFilter, voice, run.next);
           });
-          run.scheduled.push({ step: run.step, time: run.next });
+          if (!pattern) run.scheduled.push({ step: run.step, time: run.next });
         }
         // Use the same timing for both steps so shuffle preserves the pair duration.
         if (startsPair) {
@@ -190,12 +207,23 @@ play.addEventListener('click', async () => {
     }
     schedule();
     run.timer = setInterval(schedule, 25);
-    showPosition();
-    status.textContent = 'ループ再生中';
+    if (!pattern) showPosition();
+    status.textContent = pattern ? `${pattern.name}を再生中` : 'ループ再生中';
   } catch {
     if (session === run) endPlayback('音声を再生できませんでした');
   }
-});
+}
+
+play?.addEventListener('click', () => startPlayback());
+const rhythmButtons = document.querySelector('#rhythm-patterns');
+for (const pattern of rhythmPatterns) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = pattern.name;
+  button.setAttribute('aria-pressed', 'false');
+  button.addEventListener('click', () => startPlayback(pattern, button));
+  rhythmButtons.append(button);
+}
 
 stop.addEventListener('click', () => endPlayback());
 

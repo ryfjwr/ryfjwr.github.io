@@ -34,20 +34,21 @@ button {
 button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 button:disabled { opacity: .5; cursor: default; }
 .transport button { padding: .65rem .85rem; font-weight: 700; }
-#play { background: #d8fa83; color: #1c2510; border-color: #d8fa83; }
+#rhythm-heading { flex-basis: 100%; margin: 0 0 .35rem; font-size: 1.25rem; }
+#rhythm-patterns { display: flex; flex-wrap: wrap; gap: .5rem; }
+#rhythm-patterns button[aria-pressed="true"], #play { background: #d8fa83; color: #1c2510; border-color: #d8fa83; }
 #status { margin: 0 0 0 auto; font-size: .875rem; color: #d0d5dd; }
 .timing {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(.8rem, 3vw, 2rem);
   padding: clamp(.85rem, 2.5vw, 1.6rem);
-  border-bottom: 1px solid #444a54;
 }
 .control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .25rem .4rem; font-size: .875rem; }
 .control output { color: #d8fa83; font-variant-numeric: tabular-nums; }
 .control input { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 1.75rem; accent-color: #d8fa83; }
 .control input:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-.chords { margin-top: 1.25rem; padding: clamp(.85rem, 2.5vw, 1.6rem); }
+.chords { margin-bottom: 1.25rem; padding: clamp(.85rem, 2.5vw, 1.6rem); }
 .chord-header, .key-picker { display: flex; align-items: center; gap: .6rem; }
 .chord-header { justify-content: space-between; margin-bottom: 1rem; }
 .chord-header h2 { font-size: 1.25rem; margin: 0; }
