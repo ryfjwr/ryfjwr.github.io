@@ -7,8 +7,6 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 0; }
 main { max-width: 72rem; margin: auto; padding: clamp(2rem, 9vh, 7rem) clamp(.85rem, 4vw, 3rem); }
-h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.1; margin: 0; letter-spacing: -.055em; }
-header p { color: #aeb5c2; margin: 1rem 0 2rem; }
 .machine {
   border: 1px solid #444a54;
   border-radius: 1.1rem;
