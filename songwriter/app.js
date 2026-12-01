@@ -257,6 +257,7 @@ const chordGroups = {
   ],
   '#altered-chords': [
     [1, 1, 'dim7'], [2, 1, 'dim7'], [4, 1, 'dim7'], [5, 1, 'dim7'], [1, 0, 'aug'], [5, 0, 'aug'],
+    [5, 1, 'aug'], [4, 1, 'm7-5'],
   ],
 };
 const keyName = document.querySelector('#key-name');
