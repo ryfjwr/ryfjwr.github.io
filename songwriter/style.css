@@ -34,7 +34,7 @@ button:disabled { opacity: .5; cursor: default; }
 .transport button { padding: .65rem .85rem; font-weight: 700; }
 #rhythm-heading { flex-basis: 100%; margin: 0 0 .35rem; font-size: 1.25rem; }
 #rhythm-patterns { display: flex; flex-wrap: wrap; gap: .5rem; }
-#rhythm-patterns button[aria-pressed="true"], #play { background: #d8fa83; color: #1c2510; border-color: #d8fa83; }
+#rhythm-patterns button[aria-pressed="true"], #custom-rhythm[aria-expanded="true"], #play { background: #d8fa83; color: #1c2510; border-color: #d8fa83; }
 #stop { background: #ffc2bc; color: #451b18; border-color: #ffc2bc; }
 #status { margin: 0 0 0 auto; font-size: .875rem; color: #d0d5dd; }
 .timing {
@@ -66,6 +66,7 @@ button:disabled { opacity: .5; cursor: default; }
   .drum-volume { grid-column: 1 / -1; }
   .chord-buttons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+#custom-drums { border-top: 1px solid #444a54; }
 #sequencer { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; padding: clamp(.85rem, 2.5vw, 1.6rem); }
 .beat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .35rem; background: #181b20; padding: .65rem; border-radius: .6rem; }
 .track { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }

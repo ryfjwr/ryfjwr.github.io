@@ -47,10 +47,9 @@
   <section class="machine" aria-labelledby="rhythm-heading">
     <div class="transport">
       <h2 id="rhythm-heading">リズム</h2>
-      <div id="rhythm-patterns" role="group" aria-labelledby="rhythm-heading"></div>
-      <!--
-      <button id="play" type="button"><span aria-hidden="true">▶</span> スタート</button>
-      -->
+      <div id="rhythm-patterns" role="group" aria-labelledby="rhythm-heading">
+        <button id="custom-rhythm" type="button" aria-expanded="false" aria-controls="custom-drums">カスタム</button>
+      </div>
       <button id="stop" type="button" disabled><span aria-hidden="true">■</span> ストップ</button>
       <p id="status" role="status">停止中</p>
     </div>
@@ -71,9 +70,12 @@
         <input id="drum-volume" type="range" min="0" max="100" value="80">
       </div>
     </div>
-    <!--
-    <div id="sequencer" aria-label="ステップ入力"></div>
-    -->
+    <div id="custom-drums" hidden>
+      <div class="transport">
+        <button id="play" type="button"><span aria-hidden="true">▶</span> スタート</button>
+      </div>
+      <div id="sequencer" aria-label="ステップ入力"></div>
+    </div>
   </section>
 </main>
 </body>

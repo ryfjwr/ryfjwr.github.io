@@ -30,50 +30,48 @@ shuffle.addEventListener('input', () => {
   shuffleValue.textContent = `${shuffle.value}%`;
 });
 
-if (sequencer) {
+tracks.forEach((track, voice) => {
+  track.steps = Array.from({ length: 16 }, (_, step) => rhythmPatterns[0].steps[voice].includes(step));
+});
+for (let beat = 0; beat < 4; beat++) {
+  const group = document.createElement('div');
+  group.className = 'beat';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', `${beat + 1}拍目`);
+  for (let step = beat * 4; step < beat * 4 + 4; step++) {
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = String(step + 1).padStart(2, '0');
+    columns[step].push(count);
+    group.append(count);
+  }
   for (const track of tracks) {
-    track.steps = Array.from({ length: 16 }, (_, step) => track.pattern.includes(step));
-  }
-  for (let beat = 0; beat < 4; beat++) {
-    const group = document.createElement('div');
-    group.className = 'beat';
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', `${beat + 1}拍目`);
+    const row = document.createElement('div');
+    row.className = 'track';
+    row.style.setProperty('--pad', track.color);
+    const label = document.createElement('span');
+    label.className = 'track-name';
+    label.textContent = track.name;
+    row.append(label);
     for (let step = beat * 4; step < beat * 4 + 4; step++) {
-      const count = document.createElement('span');
-      count.className = 'count';
-      count.textContent = String(step + 1).padStart(2, '0');
-      columns[step].push(count);
-      group.append(count);
-    }
-    for (const track of tracks) {
-      const row = document.createElement('div');
-      row.className = 'track';
-      row.style.setProperty('--pad', track.color);
-      const label = document.createElement('span');
-      label.className = 'track-name';
-      label.textContent = track.name;
-      row.append(label);
-      for (let step = beat * 4; step < beat * 4 + 4; step++) {
-        const pad = document.createElement('button');
-        pad.type = 'button';
-        pad.className = 'step';
-        pad.setAttribute('aria-label', `${track.name} ステップ ${step + 1}`);
+      const pad = document.createElement('button');
+      pad.type = 'button';
+      pad.className = 'step';
+      pad.setAttribute('aria-label', `${track.name} ステップ ${step + 1}`);
+      pad.setAttribute('aria-pressed', track.steps[step]);
+      pad.addEventListener('click', () => {
+        track.steps[step] = !track.steps[step];
         pad.setAttribute('aria-pressed', track.steps[step]);
-        pad.addEventListener('click', () => {
-          track.steps[step] = !track.steps[step];
-          pad.setAttribute('aria-pressed', track.steps[step]);
-        });
-        columns[step].push(pad);
-        row.append(pad);
-      }
-      group.append(row);
+      });
+      columns[step].push(pad);
+      row.append(pad);
     }
-    sequencer.append(group);
+    group.append(row);
   }
+  sequencer.append(group);
 }
 
-let audio, noise, session, sessionButton, currentStep = -1;
+let audio, noise, session, currentStep = -1;
 
 drumVolume.addEventListener('input', () => {
   drumVolumeValue.textContent = `${drumVolume.value}%`;
@@ -135,22 +133,17 @@ function endPlayback(message = '停止中') {
     session = undefined;
   }
   highlight(-1);
-  if (play) play.disabled = false;
-  sessionButton?.setAttribute('aria-pressed', 'false');
-  sessionButton = undefined;
+  play.disabled = false;
   stop.disabled = true;
   status.textContent = message;
 }
 
-
-async function startPlayback(pattern, button) {
-  if (session && button === sessionButton) return;
+async function startPlayback(pattern) {
+  if (session && session.pattern === pattern) return;
   endPlayback();
-  const run = { scheduled: [], step: 0 };
+  const run = { pattern, scheduled: [], step: 0 };
   session = run;
-  sessionButton = button;
-  button?.setAttribute('aria-pressed', 'true');
-  if (play) play.disabled = !pattern;
+  play.disabled = !pattern;
   stop.disabled = false;
   try {
     if (!audio) audio = new AudioContext();
@@ -208,22 +201,43 @@ async function startPlayback(pattern, button) {
     schedule();
     run.timer = setInterval(schedule, 25);
     if (!pattern) showPosition();
-    status.textContent = pattern ? `${pattern.name}を再生中` : 'ループ再生中';
+    status.textContent = pattern ? `${pattern.name}を再生中` : 'カスタムを再生中';
   } catch {
     if (session === run) endPlayback('音声を再生できませんでした');
   }
 }
 
-play?.addEventListener('click', () => startPlayback());
+play.addEventListener('click', () => startPlayback());
 const rhythmButtons = document.querySelector('#rhythm-patterns');
+const custom = document.querySelector('#custom-rhythm');
+const customDrums = document.querySelector('#custom-drums');
+let selectedPreset;
+
 for (const pattern of rhythmPatterns) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = pattern.name;
-  button.setAttribute('aria-pressed', 'false');
-  button.addEventListener('click', () => startPlayback(pattern, button));
-  rhythmButtons.append(button);
+  button.setAttribute('aria-pressed', String(pattern === rhythmPatterns[0]));
+  if (pattern === rhythmPatterns[0]) selectedPreset = button;
+  button.addEventListener('click', () => {
+    selectedPreset?.setAttribute('aria-pressed', 'false');
+    selectedPreset = button;
+    button.setAttribute('aria-pressed', 'true');
+    custom.setAttribute('aria-expanded', 'false');
+    customDrums.hidden = true;
+    startPlayback(pattern);
+  });
+  rhythmButtons.insertBefore(button, custom);
 }
+
+custom.addEventListener('click', () => {
+  if (!customDrums.hidden) return;
+  endPlayback();
+  selectedPreset?.setAttribute('aria-pressed', 'false');
+  selectedPreset = undefined;
+  custom.setAttribute('aria-expanded', 'true');
+  customDrums.hidden = false;
+});
 
 stop.addEventListener('click', () => endPlayback());
 
