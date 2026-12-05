@@ -208,6 +208,7 @@ export function createUI(getState, actions) {
       ['bars', '小節数', { options: [[1, '1 小節'], [2, '2 小節']] }],
       ['swing', 'Swing', { min: 50, max: 75, step: 0.1, unit: '%' }],
       ['accent', 'Accent Velocity', { min: 81, max: 127 }],
+      ['ghostVolume', 'ゴースト音量', { min: 0, max: 100, unit: '%' }],
       ['volume', 'Master Volume', { min: 0, max: 100, unit: '%' }]
     ]
     byId('globals').replaceChildren(...settings.map(([key, name, config]) =>

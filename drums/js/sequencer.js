@@ -12,10 +12,11 @@ export const loopDuration = state => state.beats * state.bars * 60 / state.bpm
 export function stepHits(state, step) {
   const solo = state.tracks.some(track => track.solo)
   const hits = []
+  const normalVelocity = 80
+  const velocities = [0, normalVelocity, state.accent, Math.round(normalVelocity * state.ghostVolume / 100)]
   state.tracks.forEach((track, index) => {
-    const value = track.steps[step]
-    if (value && !track.mute && (!solo || track.solo)) {
-      const velocity = [0, 80, state.accent, 40][value]
+    const velocity = velocities[track.steps[step]]
+    if (velocity && !track.mute && (!solo || track.solo)) {
       hits.push({ index, velocity })
     }
   })

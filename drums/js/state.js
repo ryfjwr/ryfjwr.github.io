@@ -14,7 +14,7 @@ export function defaultTone(track) {
 
 export function defaultState() {
   return {
-    version: VERSION, beats: 4, bars: 1, bpm: 120, swing: 50, accent: 120, volume: 80,
+    version: VERSION, beats: 4, bars: 1, bpm: 120, swing: 50, accent: 120, volume: 80, ghostVolume: 15,
     tracks: TRACKS.map(track => ({
       ...defaultTone(track), mute: false, solo: false, steps: Array(MAX_STEPS).fill(0)
     }))
@@ -37,6 +37,7 @@ export function normalizeState(input) {
   state.swing = bounded(input.swing, 50, 75, state.swing, value => Math.round(value * 10) / 10)
   state.accent = bounded(input.accent, 81, 127, state.accent)
   state.volume = bounded(input.volume, 0, 100, state.volume)
+  state.ghostVolume = bounded(input.ghostVolume, 0, 100, state.ghostVolume)
   state.tracks.forEach((track, index) => {
     const saved = input.tracks[index] ?? {}
     const spec = TRACKS[index]
