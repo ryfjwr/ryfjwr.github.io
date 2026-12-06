@@ -313,7 +313,7 @@ function createPluckedString(output, midi) {
   return source;
 }
 
-async function playChord(root, notes) {
+async function playNotes(root, notes, status = chordStatus) {
   const request = ++chordRequest;
   try {
     if (!audio) audio = new AudioContext();
@@ -324,7 +324,7 @@ async function playChord(root, notes) {
     }
     const output = audio.createGain();
     chordOutput = output;
-    output.gain.value = 0.53 / notes.length;
+    output.gain.value = notes.length === 1 ? 0.28 : 0.53 / notes.length;
     output.connect(audio.destination);
     const strings = notes.map(note => createPluckedString(output, root + note));
     strings.at(-1).onended = () => {
@@ -333,11 +333,11 @@ async function playChord(root, notes) {
     };
     const time = audio.currentTime;
     strings.forEach((string, index) => string.start(time + index * 0.018));
-    chordStatus.hidden = true;
+    status.hidden = true;
   } catch {
     if (request !== chordRequest) return;
-    chordStatus.textContent = 'コードを再生できませんでした';
-    chordStatus.hidden = false;
+    status.textContent = '音を再生できませんでした';
+    status.hidden = false;
   }
 }
 
@@ -354,7 +354,7 @@ for (const [selector, chords] of Object.entries(chordGroups)) {
     const degreeAccidental = alteration < 0 ? 'b' : alteration > 0 ? '#' : '';
     degreeName.textContent = `(${romanDegrees[degree - 1]}${degreeAccidental}${suffix})`;
     button.append(chordName, degreeName);
-    const trigger = () => playChord(48 + key + offset, chordIntervals[suffix]);
+    const trigger = () => playNotes(48 + key + offset, chordIntervals[suffix]);
     button.addEventListener('pointerdown', event => {
       if (event.button === 0) trigger();
     });
@@ -366,6 +366,22 @@ for (const [selector, chords] of Object.entries(chordGroups)) {
     chordPads.push({ chordName, degree, offset, suffix });
   }
 }
+
+const pianoKeys = document.querySelector('#piano-keys');
+const keyboardStatus = document.querySelector('#keyboard-status');
+const pianoNotes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B', 'C'];
+let whiteKeyCount = 0;
+pianoNotes.forEach((name, offset) => {
+  const black = name.endsWith('#');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = black ? 'piano-black' : 'piano-white';
+  button.style.gridColumn = black ? String(whiteKeyCount * 2 + 1) : `${whiteKeyCount++ * 2 + 1} / span 2`;
+  button.textContent = name;
+  button.setAttribute('aria-label', name + (offset === 12 ? '4' : '3'));
+  button.addEventListener('click', () => playNotes(48 + offset, [0], keyboardStatus));
+  pianoKeys.append(button);
+});
 
 function showKey() {
   keyName.textContent = keys[key];

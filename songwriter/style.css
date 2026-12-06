@@ -61,6 +61,14 @@ button:disabled { opacity: .5; cursor: default; }
 .chord-degree { font-size: .75rem; font-weight: 500; }
 .key-picker button:hover, .chord-buttons button:hover { border-color: #d8fa83; }
 .chord-buttons button:active { background: #d8fa83; color: #1c2510; }
+.root-keyboard { margin-top: 1.25rem; padding: clamp(.85rem, 2.5vw, 1.6rem); }
+.root-keyboard h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
+#piano-keys { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); max-width: 34rem; }
+#piano-keys button { grid-row: 1; min-width: 0; padding: 0 0 .4rem; display: grid; align-items: end; font-size: .75rem; touch-action: manipulation; }
+.piano-white { min-height: 6rem; background: #f2f3f5; color: #20242b; }
+.piano-black { z-index: 1; align-self: start; width: 128%; height: 3.5rem; transform: translateX(-50%); background: #111317; color: #fff; }
+#piano-keys button:active { background: #d8fa83; color: #1c2510; }
+#piano-keys button:focus-visible { position: relative; z-index: 2; outline-color: #d8fa83; outline-offset: -3px; }
 @media (max-width: 600px) {
   .timing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .drum-volume { grid-column: 1 / -1; }
