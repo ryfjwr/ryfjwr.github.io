@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FM Six</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101716;color:#edf2e8;font:16px system-ui,sans-serif}main{max-width:940px;margin:auto;padding:36px 20px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{margin:0;color:#e4f7a7;font-size:clamp(2rem,8vw,4rem);letter-spacing:-.06em}p{color:#b7c5bc}button,select,input{font:inherit;accent-color:#d9f38b}button,select,input[type=number]{background:#222f2a;color:inherit;border:1px solid #57675e;border-radius:6px;padding:8px}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d9f38b;outline-offset:2px}.controls,.operators,.keyboard{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.controls label,.operator label{display:grid;gap:5px}.operator{flex:1 1 125px;background:#1a2520;border:1px solid #3a4b41;border-radius:8px;padding:12px;display:grid;gap:12px;min-width:0}.operator input{width:100%;min-width:0}.operator input[type=range],.controls input{margin:0}.keyboard{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;touch-action:none;user-select:none}.keyboard button{min-width:0;height:88px;padding:4px;background:#e5ecdf;color:#142018}.keyboard .sharp{background:#2c3933;color:#eff5e9;height:56px}.keyboard button.active{background:#c4e573;color:#142018}small{display:block;opacity:.75}.start{background:#d9f38b;color:#162016;font-weight:700}h2{font-size:1.1rem;margin-top:28px}
+</style>
+<main>
+<header><div><h1>FM Six</h1><p>6オペレーター FM シンセ</p></div><button class="start" id="start">音声を有効にする</button></header>
+<div class="controls">
+<label>音色<select id="preset"></select></label>
+<label>アルゴリズム<select id="algorithm"></select></label>
+<label>フィードバック<input id="feedback" type="range" min="0" max="2" step=".01"></label>
+<label>音量<input id="volume" type="range" min="0" max="1" step=".01" value=".65"></label>
+</div>
+<p id="routing"></p>
+<h2>オペレーター</h2>
+<div class="operators" id="operators"></div>
+<h2>鍵盤</h2>
+<p>クリック・タッチ、または A W S E D F T G Y H U J K キーで演奏</p>
+<div class="keyboard" id="keyboard"></div>
+<p id="status" role="status"></p>
+</main>
+<script id="processor" type="text/plain">
+class FMProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.voices = new Map();
+    this.port.onmessage = ({data}) => {
+      if (data.type === 'patch') this.patch = data.patch;
+      if (data.type === 'off') {
+        const voice = this.voices.get(data.id);
+        if (voice) {
+          voice.released = true;
+          for (const op of voice.ops) op.releaseStep = op.env / (op.release * sampleRate);
+        }
+      }
+      if (data.type === 'on' && this.patch) {
+        this.voices.delete(data.id);
+        if (this.voices.size >= 16) this.voices.delete(this.voices.keys().next().value);
+        const hz = 440 * 2 ** ((data.note - 69) / 12);
+        this.voices.set(data.id, {
+          ops: this.patch.ops.map(op => ({
+            ...op, phase: 0, env: 0, attacking: true, releaseStep: 0,
+            increment: hz * op.ratio * 2 * Math.PI / sampleRate
+          })),
+          values: new Float64Array(6), feedback: this.patch.feedback,
+          previous: 0, older: 0, released: false, route: this.patch.route
+        });
+      }
+    };
+  }
+
+  process(inputs, outputs) {
+    const output = outputs[0][0];
+    for (const [id, voice] of this.voices) {
+      const {ops, values, route} = voice;
+      let alive = false;
+      for (let frame = 0; frame < output.length; frame++) {
+        for (let i = 5; i >= 0; i--) {
+          const op = ops[i];
+          if (voice.released) op.env = Math.max(0, op.env - op.releaseStep);
+          else if (op.attacking) {
+            op.env = Math.min(1, op.env + 1 / (op.attack * sampleRate));
+            op.attacking = op.env < 1;
+          } else {
+            op.env = Math.max(op.sustain, op.env - (1 - op.sustain) / (op.decay * sampleRate));
+          }
+          let phase = op.phase;
+          for (const source of route.inputs[i]) phase += values[source];
+          if (i === 5) phase += (voice.previous + voice.older) * .5 * voice.feedback;
+          values[i] = Math.sin(phase) * op.env * op.level * (route.inputsToOutput[i] ? 1 : 5);
+          op.phase = (op.phase + op.increment) % (2 * Math.PI);
+        }
+        voice.older = voice.previous;
+        voice.previous = values[5];
+        for (const carrier of route.carriers) output[frame] += values[carrier] * .25 / route.carriers.length;
+      }
+      for (const op of ops) alive ||= op.env > 0;
+      if (voice.released && !alive) this.voices.delete(id);
+    }
+    for (let i = 0; i < output.length; i++) output[i] = Math.tanh(output[i]);
+    return true;
+  }
+}
+registerProcessor('fm-six', FMProcessor);
+</script>
+<script>
+const byId = id => document.getElementById(id);
+const algorithms = [
+  ['3つのペア', '2 → 1、4 → 3、6 → 5', [[1], [], [3], [], [5], []], [0, 2, 4]],
+  ['2つのスタック', '3 → 2 → 1、6 → 5 → 4', [[1], [2], [], [4], [5], []], [0, 3]],
+  ['1つのスタック', '6 → 5 → 4 → 3 → 2 → 1', [[1], [2], [3], [4], [5], []], [0]],
+  ['並列', '1〜6をミックス', [[], [], [], [], [], []], [0, 1, 2, 3, 4, 5]]
+];
+const presets = {
+  'エレクトリックピアノ': [0, .12, [[1,.95,.01,1.5,.25,.30],[1,.65,.01,.55,.05,.2],[1,.50,.01,1,.22,.26],[3,.38,.01,.22,.02,.2],[7,.20,.008,.5,0,.18],[1,.38,.006,.14,0,.16]]],
+  'ベル': [0, .08, [[1,.9,.006,2,0,.7],[3.5,.76,.006,1,0,.5],[2,.45,.006,1.5,0,.6],[2.71,.56,.006,.8,0,.5],[4.08,.35,.006,1,0,.4],[1.41,.42,.006,.6,0,.4]]],
+  'FM ベース': [1, .42, [[1,1,.009,.42,.63,.16],[1,.65,.009,.24,.12,.15],[2,.26,.009,.20,.10,.15],[.5,.62,.012,.4,.45,.18],[1,.37,.008,.3,.08,.15],[2,.29,.008,.2,.05,.15]]],
+  'パッド': [1, .1, [[1,.75,.45,1,.70,1.2],[2,.34,.55,1,.43,1],[3,.15,.7,1,.5,1],[1.003,.62,.5,1,.7,1.2],[1,.32,.65,1,.42,1],[2,.15,.7,1,.42,1]]]
+};
+const fields = [
+  ['ratio','周波数比',.125,32,.001], ['level','レベル',0,1,.01],
+  ['attack','アタック（秒）',.005,8,.001], ['decay','ディケイ（秒）',.005,8,.001],
+  ['sustain','サステイン',0,1,.01], ['release','リリース（秒）',.005,8,.001]
+];
+let context, node, gain, initializing;
+const inputs = Array.from({length: 6}, (_, i) => {
+  const card = document.createElement('section');
+  card.className = 'operator';
+  const heading = document.createElement('strong');
+  heading.textContent = 'OP ' + (i + 1);
+  card.append(heading);
+  byId('operators').append(card);
+  return Object.fromEntries(fields.map(([key,title,min,max,step]) => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    Object.assign(input, {type:'number', min, max, step});
+    input.addEventListener('change', () => {
+      input.value = Math.min(max, Math.max(min, input.valueAsNumber || min));
+      sync();
+    });
+    label.append(title, input);
+    card.append(label);
+    return [key,input];
+  }));
+});
+function sync() {
+  const [, description, sourceLists, carriers] = algorithms[byId('algorithm').selectedIndex];
+  byId('routing').textContent = description + ' ／ 出力 OP ' + carriers.map(i => i + 1).join('・');
+  node?.port.postMessage({type:'patch', patch:{
+    feedback: Number(byId('feedback').value),
+    route: {inputs:sourceLists, carriers, inputsToOutput:inputs.map((_,i) => carriers.includes(i))},
+    ops: inputs.map(op => Object.fromEntries(fields.map(([key,,min,max]) => [
+      key, Math.min(max, Math.max(min, op[key].valueAsNumber || min))
+    ])))
+  }});
+}
+Object.keys(presets).forEach(name => byId('preset').add(new Option(name)));
+algorithms.forEach(([name]) => byId('algorithm').add(new Option(name)));
+function loadPreset() {
+  const [algorithm, feedback, ops] = presets[byId('preset').value];
+  byId('algorithm').selectedIndex = algorithm;
+  byId('feedback').value = feedback;
+  ops.forEach((op,i) => fields.forEach(([key],j) => { inputs[i][key].value = op[j]; }));
+  sync();
+}
+byId('preset').addEventListener('change', loadPreset);
+byId('algorithm').addEventListener('change', sync);
+byId('feedback').addEventListener('input', sync);
+byId('volume').addEventListener('input', () => {
+  if (gain) gain.gain.setTargetAtTime(Number(byId('volume').value), context.currentTime, .015);
+});
+loadPreset();
+
+async function enableAudio() {
+  try {
+    context ??= new AudioContext();
+    const resume = context.resume();
+    initializing ??= (async () => {
+      const module = URL.createObjectURL(new Blob([byId('processor').textContent], {type:'text/javascript'}));
+      try { await context.audioWorklet.addModule(module); }
+      finally { URL.revokeObjectURL(module); }
+      node = new AudioWorkletNode(context, 'fm-six', {outputChannelCount:[1]});
+      gain = context.createGain();
+      gain.gain.value = Number(byId('volume').value);
+      node.connect(gain).connect(context.destination);
+      sync();
+    })().catch(error => { initializing = undefined; throw error; });
+    await Promise.all([resume, initializing]);
+    byId('start').textContent = '音声オン';
+    byId('status').textContent = '';
+    return true;
+  } catch (error) {
+    byId('status').textContent = '音声を開始できませんでした。HTTPS または localhost で開いてください。';
+    console.error(error);
+    return false;
+  }
+}
+byId('start').addEventListener('click', enableAudio);
+const keys = 'awsedftgyhujk';
+const buttons = [];
+const held = new Map();
+async function play(id, index) {
+  if (held.has(id)) return;
+  const press = {index};
+  held.set(id, press);
+  buttons[index].classList.add('active');
+  if (await enableAudio() && held.get(id) === press) {
+    node.port.postMessage({type:'on', id, note:60 + index});
+  }
+}
+function stop(id) {
+  const press = held.get(id);
+  if (!press) return;
+  held.delete(id);
+  if (![...held.values()].some(other => other.index === press.index)) {
+    buttons[press.index].classList.remove('active');
+  }
+  node?.port.postMessage({type:'off', id});
+}
+const whites = [0,2,4,5,7,9,11,12];
+const sharps = [1,3,6,8,10];
+['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B','C'].forEach((note,i) => {
+  const button = document.createElement('button');
+  button.append(note, document.createElement('small'));
+  button.lastChild.textContent = keys[i].toUpperCase();
+  button.classList.toggle('sharp', sharps.includes(i));
+  button.style.gridColumn = sharps.includes(i) ? whites.indexOf(i - 1) + 1 : whites.indexOf(i) + 1;
+  button.style.gridRow = sharps.includes(i) ? 1 : 2;
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    play('pointer' + event.pointerId, i);
+  });
+  for (const eventName of ['pointerup','pointercancel','lostpointercapture']) {
+    button.addEventListener(eventName, event => stop('pointer' + event.pointerId));
+  }
+  button.addEventListener('keydown', event => {
+    if (!['Space','Enter'].includes(event.code)) return;
+    event.preventDefault();
+    play(event.code, i);
+  });
+  buttons.push(button);
+  byId('keyboard').append(button);
+});
+window.addEventListener('keydown', event => {
+  if (event.target.closest('input, select') || event.ctrlKey || event.metaKey || event.altKey) return;
+  const index = keys.indexOf(event.key.toLowerCase());
+  if (event.key.length === 1 && index >= 0) play(event.code, index);
+});
+window.addEventListener('keyup', event => stop(event.code));
+window.addEventListener('blur', () => { for (const id of held.keys()) stop(id); });
+</script>
+</html>
