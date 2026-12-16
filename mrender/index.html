@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101215">
+<title>mrender • Audio Visualizer</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+<header><strong><svg viewBox="0 0 32 32"><path d="M3 14v5m6-11v16M16 3v26m7-19v12m6-9v6"/></svg>mrender</strong>
+<small><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>端末内で処理</small></header>
+<main>
+<section>
+<h2><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>プレビュー <small>1920 × 1080　/　30 fps</small></h2>
+<canvas width="1920" height="1080"></canvas>
+<fieldset id="transport">
+<div class="row"><button id="choose"><svg viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></svg>音源を選択</button><span id="filename">WAV / MP3</span></div>
+<input hidden id="file" type="file" accept=".wav,.mp3">
+<div class="row"><button id="play" aria-label="再生" disabled></button><button id="stop" aria-label="停止" disabled></button>
+<time id="position">00:00</time><input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="再生位置" disabled><time id="duration">00:00</time></div>
+</fieldset>
+</section>
+<aside>
+<fieldset id="settings">
+<h2><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>映像設定</h2>
+<div>ビジュアライザー</div><div id="presets"></div>
+<div class="row"><label>背景色<input id="background" type="color" value="#08141e"></label><label>描画色<input id="ink" type="color" value="#54f5cf"></label></div>
+<div class="row">背景画像<input hidden id="picture" type="file" accept="image/*"><button id="upload">＋　画像を選択</button><button hidden id="remove">削除</button></div>
+<hr>
+<label>曲名<input id="title" placeholder="任意"></label>
+<label>アーティスト名<input id="artist" placeholder="任意"></label>
+</fieldset>
+<footer>
+<div class="row">動画書き出し<small id="format"></small></div>
+<progress hidden max="1"></progress>
+<button id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>動画を書き出す</button>
+<button hidden id="cancel">キャンセル</button>
+<a hidden download>動画をダウンロード</a>
+</footer>
+</aside>
+</main>
+<p role="alert"></p>
+<script type="module">
+const message = document.querySelector('[role=alert]')
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    message.textContent = 'オフライン利用の準備ができませんでした。'
+  })
+}
+</script>
+</html>
